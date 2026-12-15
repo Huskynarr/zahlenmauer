@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zahlenmauer</title>
+<style>
+  :root {
+    --blau: #344A9A; --blau-hell: #e9ecf6; --text: #1c1f26; --schwach: #4b5563; --grund: #f6f7fb;
+    --kachel: #ffffff; --rahmen: #dfe3ee; --gut: #1e7a3c; --gut-hell: #e3f4e8; --schlecht: #b42318; --schlecht-hell: #fde8e6;
+    --stein: #f3e6d3; --stein-rand: #c9a87c; --gegeben: #e9ecf6;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --blau: #9fb2ff; --blau-hell: #232a45; --text: #e8eaf0; --schwach: #b4bac8; --grund: #12141a;
+      --kachel: #1b1e27; --rahmen: #2d313b; --gut: #6fd08c; --gut-hell: #1b3325; --schlecht: #ff8a80; --schlecht-hell: #3d1f1f;
+      --stein: #2e2a24; --stein-rand: #6b5a43; --gegeben: #232a45;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+  body { background: var(--grund); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 14px; background: var(--kachel); border-bottom: 1px solid var(--rahmen); }
+  .kopf h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+  .stand { font-size: 14px; color: var(--schwach); }
+  main { max-width: 1000px; margin: 0 auto; padding: 8px 12px 32px; }
+  .ziel { margin: 4px 0 8px; font-size: 15px; }
+  .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 12px; border-radius: 8px;
+    border: 1px solid var(--rahmen); background: var(--kachel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .knopf:hover { border-color: var(--blau); }
+  .knopf.haupt { background: var(--blau); border-color: var(--blau); color: var(--kachel); }
+  .knopf[aria-pressed="true"] { background: var(--blau-hell); border-color: var(--blau); }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 3px solid var(--blau); outline-offset: 2px; }
+  .leiste { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; justify-content: center; }
+  .feld { background: var(--kachel); border: 1px solid var(--rahmen); border-radius: 12px; padding: 14px 8px; }
+  .mauer { --b: min(104px, calc((100vw - 48px) / var(--n))); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .reihe { display: flex; gap: 4px; }
+  .stein { width: var(--b); height: 50px; display: grid; place-items: center; background: var(--stein); border: 2px solid var(--stein-rand); border-radius: 6px;
+    font-size: clamp(14px, calc(var(--b) / 4.2), 22px); font-weight: 700; font-variant-numeric: tabular-nums; position: relative; }
+  .stein.gegeben { background: var(--gegeben); border-color: var(--blau); color: var(--text); }
+  .stein.var { color: var(--blau); font-style: italic; font-family: Georgia, "Times New Roman", serif; font-size: clamp(16px, calc(var(--b) / 3.6), 24px); }
+  .stein.term { font-size: clamp(11px, calc(var(--b) / 6), 16px); color: var(--schwach); font-weight: 600; }
+  .stein input { width: 100%; height: 100%; border: 0; background: transparent; color: var(--text); text-align: center; font: inherit; font-size: inherit; font-weight: 700; border-radius: 4px; padding: 0 2px; }
+  .stein input::placeholder { color: var(--schwach); opacity: .6; font-weight: 400; }
+  .stein.falsch { border-color: var(--schlecht); background: var(--schlecht-hell); }
+  .stein.richtig { border-color: var(--gut); background: var(--gut-hell); }
+  .stein.markiert { box-shadow: 0 0 0 3px var(--blau); }
+  .meldung { min-height: 1.5em; margin: 8px 0 0; font-weight: 600; text-align: center; }
+  .meldung.gut { color: var(--gut); }
+  .meldung.schlecht { color: var(--schlecht); }
+  .gleichung { text-align: center; margin-top: 10px; }
+  .gleichung .optionen { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0; }
+  .gleichung .optionen .knopf { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 400; }
+  .gleichung .optionen .knopf.falsch { border-color: var(--schlecht); text-decoration: line-through; }
+  .xeingabe { display: inline-flex; gap: 6px; align-items: center; font-family: Georgia, serif; font-size: 18px; }
+  .xeingabe input { width: 90px; min-height: 40px; font: inherit; text-align: center; border: 2px solid var(--rahmen); border-radius: 8px; background: var(--kachel); color: var(--text); }
+  .schritte { font-family: Georgia, "Times New Roman", serif; font-size: 17px; margin: 6px 0 0; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 10px 0; }
+  .levels .knopf { flex-direction: column; gap: 0; font-size: 13px; padding: 4px 6px; line-height: 1.25; text-align: center; }
+  .levels .knopf.aktiv { border-color: var(--blau); border-width: 2px; }
+  .sterne { color: #b07f00; letter-spacing: 1px; }
+  @media (prefers-color-scheme: dark) { .sterne { color: #f2c94c; } }
+  details { background: var(--kachel); border: 1px solid var(--rahmen); border-radius: 12px; padding: 10px 14px; margin-top: 14px; }
+  summary { font-weight: 700; cursor: pointer; }
+  details h3 { font-size: 16px; margin: 14px 0 4px; }
+  .formel { font-family: ui-monospace, "Cascadia Mono", Menlo, monospace; background: var(--blau-hell); padding: 1px 5px; border-radius: 4px; }
+  .pascal { font-family: ui-monospace, Menlo, monospace; text-align: center; line-height: 1.4; background: var(--blau-hell); border-radius: 8px; padding: 6px; max-width: 320px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .stein.richtig { transition: background-color .3s, border-color .3s; }
+    .mauer.geschafft .stein { animation: huepf .5s ease-out; }
+    @keyframes huepf { 40% { transform: translateY(-5px); } }
+  }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <h1 id="titel"></h1>
+  <div class="stand"><span id="level-name"></span> · <span id="runde"></span></div>
+</header>
+<main>
+  <p class="ziel" id="ziel"></p>
+  <div class="feld">
+    <div class="mauer" id="mauer"></div>
+    <div class="gleichung" id="gleichung" hidden></div>
+    <p class="meldung" id="meldung" aria-live="polite"></p>
+    <div class="leiste">
+      <button class="knopf haupt" type="button" id="b-pruefen" data-t="pruefen"></button>
+      <button class="knopf" type="button" id="b-terme" aria-pressed="false" hidden data-t="terme"></button>
+      <button class="knopf" type="button" id="b-neu" data-t="neu"></button>
+      <button class="knopf haupt" type="button" id="b-weiter" hidden></button>
+    </div>
+  </div>
+  <h2 style="font-size:16px;margin:14px 0 0" data-t="levelwahl"></h2>
+  <div class="levels" id="levels"></div>
+  <details id="mathe">
+    <summary data-t="matheTitel"></summary>
+    <div id="mathe-inhalt"></div>
+  </details>
+</main>
+<script>
+"use strict";
+const TEXTE = {
+  de: {
+    titel: "Zahlenmauer", pruefen: "Prüfen", terme: "Terme zeigen", neu: "Neue Mauer", weiter: "Weiter", naechsteRunde: "Nächste Mauer", naechstesLevel: "Nächstes Level",
+    levelwahl: "Level", level: "Level", runde: (r, n) => `Mauer ${r} von ${n}`, matheTitel: "Die Mathematik dahinter",
+    ziel: "Jeder Stein ist die Summe der beiden Steine direkt darunter. Fülle die Lücken!",
+    zielVar: "Jeder Stein ist die Summe der beiden darunter. Welche Zahl steckt hinter x? Stelle zuerst die passende Gleichung auf.",
+    levels: ["Plus bis 20", "Rückwärts bis 20", "Bis 100", "Vier Reihen", "Bis 1000", "Negative Zahlen", "Finde x", "x in der großen Mauer", "x kommt zweimal vor"],
+    stein: (r, i) => `Stein in Reihe ${r} von unten, Position ${i}`,
+    leer: (n) => n === 1 ? "Ein Stein ist noch leer." : `${n} Steine sind noch leer.`,
+    keineZahl: "Bitte nur ganze Zahlen eintragen.",
+    alleRichtig: "Richtig! Die ganze Mauer stimmt.",
+    falschAnzahl: (n) => n === 1 ? "Ein Stein stimmt noch nicht (rot markiert)." : `${n} Steine stimmen noch nicht (rot markiert).`,
+    hSumme: (a, b) => `Tipp zum markierten Stein: Er ist die Summe der beiden darunter, also ${a} + ${b}.`,
+    hSubtrahiert: "Du hast subtrahiert – nach oben wird immer addiert.",
+    hDifferenz: (p, s) => `Tipp zum markierten Stein: Der Stein darüber (${p}) ist die Summe aus diesem Stein und seinem Nachbarn (${s}). Welche Zahl ergibt mit ${s} zusammen ${p}?`,
+    hAddiert: (p, s) => `Du hast ${p} und ${s} addiert. Nach unten musst du umkehren: ${p} − ${s}.`,
+    hVorzeichen: "Fast – achte auf das Vorzeichen.",
+    hUebertrag: "Fast! Prüfe den Zehnerübergang (Übertrag).",
+    hKnapp: "Knapp daneben – rechne noch einmal nach.",
+    hWiderspruch: (a, b, c) => `Achtung: ${a} + ${b} ergibt nicht ${c}.`,
+    hAllgemein: "Dieser Stein passt noch nicht. Beginne bei einem Stein, bei dem zwei Nachbarn schon feststehen.",
+    gleichungFrage: "Welche Gleichung beschreibt die Mauer?",
+    gFalschKoeff: "Nicht ganz: x steht unten nur einmal, wird aber auf mehreren Wegen nach oben weitergegeben. Zeige die Terme an!",
+    gFalschWege: "Zu viel: Zähle genau, auf wie vielen Wegen x im Deckstein ankommt. Die Terme helfen dabei.",
+    gFalschKonst: "Nicht ganz: Die Zahlen unten zählen verschieden oft – am Rand einmal, weiter innen mehrfach.",
+    gRichtig: "Genau! Jetzt löse die Gleichung.",
+    xFrage: "x =", xFalschPlus: "Prüfe das Umformen: Auf beiden Seiten wird die Zahl abgezogen, nicht addiert.",
+    xFalschTeilen: (c) => `Fast: Du musst am Ende noch durch ${c} teilen.`,
+    xFalsch: (wert, links) => `Setze ein: Mit x = ${wert} ergibt sich ${links} – das passt nicht.`,
+    xRichtig: (x) => `Super! x = ${x}. Die Probe stimmt.`,
+    levelFertig: (s) => `Level geschafft! ${"★".repeat(s)}`,
+    sterneText: (n) => n + (n === 1 ? " Stern" : " Sterne"),
+    eindeutig: "Jede Zufallsmauer hat genau eine Lösung.",
+    mathe: `
+<p>In einer Zahlenmauer ist jeder Stein die Summe der beiden Steine direkt darunter. Wer die unterste Reihe kennt, kennt die ganze Mauer.</p>
+<h3>Das Pascal'sche Dreieck steckt drin</h3>
+<p>Wie oft zählt eine Zahl der untersten Reihe im Deckstein? Genau so oft, wie es Wege von ihr nach oben gibt. Diese Anzahlen sind die <b>Binomialkoeffizienten</b> aus dem Pascal'schen Dreieck:</p>
+<div class="pascal">3 Steine unten: 1 · 2 · 1<br>4 Steine unten: 1 · 3 · 3 · 1<br>5 Steine unten: 1 · 4 · 6 · 4 · 1</div>
+<p>Für eine Mauer mit unterer Reihe <span class="formel">a, b, c, d</span> ist der Deckstein also <span class="formel">a + 3b + 3c + d</span>. Allgemein bei n Steinen unten: <span class="formel">Deckstein = Σ (n−1 über k) · b<sub>k</sub></span>.</p>
+<h3>Variablen und Gleichungen</h3>
+<p>Steht unten ein unbekannter Stein x, so wird jeder Stein darüber ein <b>Term</b> wie <span class="formel">x + 5</span> oder <span class="formel">2x + 12</span>. Der bekannte Deckstein liefert eine lineare Gleichung, z. B. <span class="formel">3x + 37 = 100</span>. Umformen: <span class="formel">−37</span> auf beiden Seiten, dann <span class="formel">: 3</span>, also <span class="formel">x = 21</span>. Die Probe (x einsetzen und die Mauer nachrechnen) zeigt, ob alles stimmt.</p>
+<h3>Wann ist eine Mauer eindeutig lösbar?</h3>
+<p>Bei n Steinen unten gibt es n Unbekannte. Jeder vorgegebene Stein ist eine lineare Gleichung in diesen Unbekannten. Eindeutig lösbar ist die Mauer genau dann, wenn diese n Gleichungen <b>linear unabhängig</b> sind. Beispiel einer schlechten Vorgabe: Sind bei einer 3er-Mauer nur die beiden mittleren Steine und der Deckstein bekannt, so ist der Deckstein schon die Summe der beiden – die Angabe ist überflüssig, und unten gibt es unendlich viele Lösungen. Der Zufallsgenerator wählt die Vorgaben deshalb so, dass sich die Mauer Schritt für Schritt (immer zwei bekannte Steine eines Dreiecks → der dritte) vollständig ausrechnen lässt. Dann gibt es genau eine Lösung.</p>
+<p>Noch ein Detail: Bei der 3er-Mauer mit unten <span class="formel">a, x, c</span> und Deckstein T ist <span class="formel">x = (T − a − c) / 2</span>. Ganzzahlig ist das nur, wenn <span class="formel">T − a − c</span> gerade ist – deshalb sind manche Vorgaben unmöglich.</p>
+<h3>Für den Unterricht</h3>
+<p><b>Lernziele:</b> Addition und Subtraktion als Umkehroperationen nutzen; Zahlbeziehungen erkennen; später Terme aufstellen, gleichartige Terme zusammenfassen und lineare Gleichungen durch Äquivalenzumformungen lösen.<br>
+<b>Klassenstufe:</b> 1–4 (Level 1–3: Plus/Minus, Umkehraufgaben), 5–6 (Level 4–6: große und negative Zahlen), 7–8 (Level 7–9: Variable, Term, Gleichung).<br>
+<b>Typische Fehlvorstellungen:</b> „Nach unten wird auch addiert“ (Umkehroperation fehlt) · Zehnerübergang vergessen · Vorzeichenfehler mit negativen Zahlen · „x zählt nur einmal, weil es nur einmal dasteht“ (Mehrfachzählung über Wege wird übersehen) · „Das Gleichheitszeichen heißt: jetzt kommt das Ergebnis“ statt „beide Seiten sind gleich“ · Beim Umformen nur eine Seite verändern.<br>
+<b>Impulse:</b> „Was passiert mit dem Deckstein, wenn unten eine Zahl um 1 größer wird?“ · „Geht es auch mit einer anderen Vorgabe?“ · „Erfinde eine Mauer, die nicht eindeutig lösbar ist.“</p>`
+  },
+  en: {
+    titel: "Number wall", pruefen: "Check", terme: "Show terms", neu: "New wall", weiter: "Next", naechsteRunde: "Next wall", naechstesLevel: "Next level",
+    levelwahl: "Levels", level: "Level", runde: (r, n) => `Wall ${r} of ${n}`, matheTitel: "The maths behind it",
+    ziel: "Each brick is the sum of the two bricks directly below it. Fill in the gaps!",
+    zielVar: "Each brick is the sum of the two below. Which number is hidden behind x? First set up the right equation.",
+    levels: ["Adding up to 20", "Backwards up to 20", "Up to 100", "Four rows", "Up to 1000", "Negative numbers", "Find x", "x in the big wall", "x appears twice"],
+    stein: (r, i) => `Brick in row ${r} from the bottom, position ${i}`,
+    leer: (n) => n === 1 ? "One brick is still empty." : `${n} bricks are still empty.`,
+    keineZahl: "Please enter whole numbers only.",
+    alleRichtig: "Correct! The whole wall works.",
+    falschAnzahl: (n) => n === 1 ? "One brick is not right yet (marked red)." : `${n} bricks are not right yet (marked red).`,
+    hSumme: (a, b) => `Hint for the marked brick: it is the sum of the two below, i.e. ${a} + ${b}.`,
+    hSubtrahiert: "You subtracted – going up you always add.",
+    hDifferenz: (p, s) => `Hint for the marked brick: the brick above (${p}) is the sum of this brick and its neighbour (${s}). Which number gives ${p} together with ${s}?`,
+    hAddiert: (p, s) => `You added ${p} and ${s}. Going down you have to reverse it: ${p} − ${s}.`,
+    hVorzeichen: "Almost – watch the sign.",
+    hUebertrag: "Almost! Check the carry over the ten.",
+    hKnapp: "Close – check your calculation again.",
+    hWiderspruch: (a, b, c) => `Careful: ${a} + ${b} does not give ${c}.`,
+    hAllgemein: "This brick does not fit yet. Start with a brick whose two neighbours are already known.",
+    gleichungFrage: "Which equation describes the wall?",
+    gFalschKoeff: "Not quite: x appears only once at the bottom, but it is passed upwards along several paths. Show the terms!",
+    gFalschWege: "Too many: count exactly how many paths lead from x to the top brick. The terms help.",
+    gFalschKonst: "Not quite: the numbers at the bottom count a different number of times – once at the edge, several times further in.",
+    gRichtig: "Exactly! Now solve the equation.",
+    xFrage: "x =", xFalschPlus: "Check your rearranging: the number is subtracted on both sides, not added.",
+    xFalschTeilen: (c) => `Almost: you still have to divide by ${c} at the end.`,
+    xFalsch: (wert, links) => `Substitute: with x = ${wert} you get ${links} – that doesn't match.`,
+    xRichtig: (x) => `Great! x = ${x}. The check works.`,
+    levelFertig: (s) => `Level complete! ${"★".repeat(s)}`,
+    sterneText: (n) => n + (n === 1 ? " star" : " stars"),
+    eindeutig: "Every random wall has exactly one solution.",
+    mathe: `
+<p>In a number wall each brick is the sum of the two bricks directly below it. If you know the bottom row, you know the whole wall.</p>
+<h3>Pascal's triangle is hidden inside</h3>
+<p>How often does a number of the bottom row count in the top brick? Exactly as often as there are paths from it to the top. These numbers are the <b>binomial coefficients</b> from Pascal's triangle:</p>
+<div class="pascal">3 bricks at the bottom: 1 · 2 · 1<br>4 bricks: 1 · 3 · 3 · 1<br>5 bricks: 1 · 4 · 6 · 4 · 1</div>
+<p>For a wall with bottom row <span class="formel">a, b, c, d</span> the top brick is therefore <span class="formel">a + 3b + 3c + d</span>. In general, with n bricks at the bottom: <span class="formel">top = Σ (n−1 choose k) · b<sub>k</sub></span>.</p>
+<h3>Variables and equations</h3>
+<p>If an unknown brick x sits at the bottom, every brick above it becomes a <b>term</b> such as <span class="formel">x + 5</span> or <span class="formel">2x + 12</span>. The known top brick gives a linear equation, e.g. <span class="formel">3x + 37 = 100</span>. Rearranging: <span class="formel">−37</span> on both sides, then <span class="formel">÷ 3</span>, so <span class="formel">x = 21</span>. The check (substitute x and recompute the wall) shows whether everything is right.</p>
+<h3>When does a wall have a unique solution?</h3>
+<p>With n bricks at the bottom there are n unknowns. Every given brick is a linear equation in these unknowns. The wall has a unique solution exactly when these n equations are <b>linearly independent</b>. A bad example: if in a 3-wall only the two middle bricks and the top are given, the top is already the sum of the two – the information is redundant and the bottom row has infinitely many solutions. The random generator therefore chooses the given bricks so that the wall can be computed step by step (two known bricks of a triangle → the third). Then there is exactly one solution.</p>
+<p>One more detail: in a 3-wall with bottom <span class="formel">a, x, c</span> and top T we get <span class="formel">x = (T − a − c) / 2</span>. This is a whole number only if <span class="formel">T − a − c</span> is even – so some puzzles are impossible.</p>
+<h3>For the classroom</h3>
+<p><b>Learning goals:</b> use addition and subtraction as inverse operations; recognise relations between numbers; later set up terms, collect like terms and solve linear equations by equivalent transformations.<br>
+<b>Grade level:</b> 1–4 (levels 1–3: plus/minus, inverse tasks), 5–6 (levels 4–6: large and negative numbers), 7–8 (levels 7–9: variable, term, equation).<br>
+<b>Typical misconceptions:</b> “Going down you also add” (missing inverse operation) · forgetting the carry · sign errors with negative numbers · “x counts only once because it is written only once” (multiple paths are overlooked) · “The equals sign means: here comes the result” instead of “both sides are equal” · changing only one side when rearranging.<br>
+<b>Prompts:</b> “What happens to the top brick if one bottom number grows by 1?” · “Does it work with other given bricks?” · “Invent a wall that has no unique solution.”</p>`
+  }
+};
+const params = new URLSearchParams(location.search);
+const sprache = (params.get("lang") || navigator.language || "de").slice(0, 2).toLowerCase() === "en" ? "en" : "de";
+const T = TEXTE[sprache];
+document.documentElement.lang = sprache;
+document.title = T.titel;
+document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T[el.dataset.t]; });
+document.getElementById("titel").textContent = T.titel;
+document.getElementById("mathe-inhalt").innerHTML = T.mathe;
+
+const RUNDEN = 3;
+// n: Steine unten; unten: Bereich unten; max: Höchstwert aller Steine; art: "auf" (nur nach oben), "misch", "var1", "var2"
+const LEVELS = [
+  { n: 3, unten: [1, 6], max: 20, art: "auf" },
+  { n: 3, unten: [1, 6], max: 20, art: "misch" },
+  { n: 3, unten: [4, 30], max: 100, art: "misch" },
+  { n: 4, unten: [2, 15], max: 100, art: "misch" },
+  { n: 4, unten: [20, 150], max: 1000, art: "misch" },
+  { n: 4, unten: [-12, 12], max: 60, min: -60, art: "misch", negativ: true },
+  { n: 3, unten: [1, 20], art: "var1" },
+  { n: 4, unten: [1, 15], art: "var1" },
+  { n: 4, unten: [1, 12], art: "var2" }
+];
+const SPEICHER = "spiel-zahlenmauer-sterne";
+let sterne = [];
+try { sterne = JSON.parse(localStorage.getItem(SPEICHER) || "[]") || []; } catch (e) { sterne = []; }
+function speichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(sterne)); } catch (e) { /* privat */ } }
+
+const zufall = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = r * (n - k + i) / i; return Math.round(r); };
+const zahl = (v) => (v < 0 ? "−" + Math.abs(v) : String(v));
+
+// Mauer: werte[r][i], r = 0 unten
+function aufbauen(unten) {
+  const w = [unten.slice()];
+  for (let r = 1; r < unten.length; r++) w.push(w[r - 1].slice(0, -1).map((v, i) => v + w[r - 1][i + 1]));
+  return w;
+}
+// Schrittweise lösbar? (immer: zwei bekannte Steine eines Dreiecks → dritter)
+function loesbar(n, bekannt) {
+  const k = bekannt.map((r) => r.slice());
+  let neu = true;
+  while (neu) {
+    neu = false;
+    for (let r = 1; r < n; r++) for (let i = 0; i < n - r; i++) {
+      const a = k[r][i], b = k[r - 1][i], c = k[r - 1][i + 1];
+      if (a + b + c === 2) { k[r][i] = k[r - 1][i] = k[r - 1][i + 1] = true; neu = true; }
+    }
+  }
+  return k.every((r) => r.every(Boolean));
+}
+
+let levelNr = 0, runde = 0, fehler = 0, mauer = null, fertig = false;
+const elMauer = document.getElementById("mauer"), elMeldung = document.getElementById("meldung"), elGleichung = document.getElementById("gleichung");
+const bWeiter = document.getElementById("b-weiter"), bTerme = document.getElementById("b-terme"), bPruefen = document.getElementById("b-pruefen");
+
+function sagen(text, art) { elMeldung.textContent = text; elMeldung.className = "meldung" + (art ? " " + art : ""); }
+
+function erzeugen(L) {
+  const n = L.n;
+  if (L.art === "var1" || L.art === "var2") {
+    for (let versuch = 0; versuch < 500; versuch++) {
+      const anzahlX = L.art === "var2" ? 2 : 1;
+      const pos = [];
+      while (pos.length < anzahlX) { const p = zufall(0, n - 1); if (!pos.includes(p)) pos.push(p); }
+      if (L.art === "var1" && n === 3 && Math.random() < 0.7) pos[0] = 1; // meist innen: interessanter (2x)
+      const x = zufall(2, 20);
+      const unten = Array.from({ length: n }, (_, i) => pos.includes(i) ? x : zufall(L.unten[0], L.unten[1]));
+      const werte = aufbauen(unten);
+      const koeff = pos.reduce((s, p) => s + binom(n - 1, p), 0);
+      const konst = unten.reduce((s, v, i) => s + (pos.includes(i) ? 0 : binom(n - 1, i) * v), 0);
+      const summeUnten = unten.reduce((s, v, i) => s + (pos.includes(i) ? 0 : v), 0);
+      if (koeff === 1 && L.art === "var1" && n === 4 && versuch < 400) continue; // Randlage ist zu leicht
+      return { n, werte, gegeben: werte.map((r, ri) => r.map((_, i) => ri === 0 ? !pos.includes(i) : ri === n - 1)), var: { pos, x, koeff, konst, summeUnten, top: werte[n - 1][0] }, eingabe: {} };
+    }
+  }
+  for (let versuch = 0; versuch < 5000; versuch++) {
+    const unten = Array.from({ length: n }, () => zufall(L.unten[0], L.unten[1]));
+    const werte = aufbauen(unten);
+    const alle = werte.flat();
+    if (Math.max(...alle) > L.max) continue;
+    if (L.min !== undefined && Math.min(...alle) < L.min) continue;
+    if (L.negativ && !alle.some((v) => v < 0)) continue;
+    if (!L.negativ && Math.min(...alle) < 0) continue;
+    let gegeben;
+    if (L.art === "auf") gegeben = werte.map((r, ri) => r.map(() => ri === 0));
+    else {
+      // n Vorgaben zufällig, mindestens eine Lücke unten, mindestens eine Vorgabe oberhalb
+      const zellen = werte.flatMap((r, ri) => r.map((_, i) => [ri, i]));
+      let ok = false;
+      for (let t = 0; t < 200 && !ok; t++) {
+        const wahl = zellen.slice().sort(() => Math.random() - 0.5).slice(0, n);
+        gegeben = werte.map((r, ri) => r.map((_, i) => wahl.some(([a, b]) => a === ri && b === i)));
+        ok = gegeben[0].some((g) => !g) && gegeben.slice(1).some((r) => r.some(Boolean)) && loesbar(n, gegeben);
+      }
+      if (!ok) continue;
+    }
+    return { n, werte, gegeben, var: null, eingabe: {} };
+  }
+  throw new Error("Keine Mauer gefunden");
+}
+
+function term(r, i, m) {
+  // Koeffizient von x und Konstante für Stein (r,i)
+  let a = 0, b = 0;
+  for (let k = 0; k <= r; k++) {
+    const c = binom(r, k), p = i + k;
+    if (m.var.pos.includes(p)) a += c; else b += c * m.werte[0][p];
+  }
+  return [a, b];
+}
+function termText(a, b) {
+  const xs = a === 0 ? "" : (a === 1 ? "x" : a + "x");
+  if (!xs) return zahl(b);
+  if (b === 0) return xs;
+  return xs + (b < 0 ? " − " + Math.abs(b) : " + " + b);
+}
+
+function rundeStarten(neu) {
+  const L = LEVELS[levelNr];
+  mauer = erzeugen(L);
+  fertig = false;
+  bWeiter.hidden = true;
+  bPruefen.hidden = !!mauer.var;
+  bTerme.hidden = !mauer.var;
+  bTerme.setAttribute("aria-pressed", "false");
+  document.getElementById("ziel").textContent = (mauer.var ? T.zielVar : T.ziel) + " " + T.eindeutig;
+  zeichnen();
+  if (mauer.var) gleichungZeigen(); else elGleichung.hidden = true;
+  standZeigen();
+  sagen("");
+  if (neu !== false) { const erstes = elMauer.querySelector("input"); if (erstes && neu === "fokus") erstes.focus(); }
+}
+
+function zeichnen() {
+  const m = mauer;
+  elMauer.textContent = "";
+  elMauer.style.setProperty("--n", m.n);
+  elMauer.classList.remove("geschafft");
+  const zeigeTerme = bTerme.getAttribute("aria-pressed") === "true";
+  for (let r = m.n - 1; r >= 0; r--) {
+    const reihe = document.createElement("div");
+    reihe.className = "reihe";
+    for (let i = 0; i < m.n - r; i++) {
+      const s = document.createElement("div");
+      s.className = "stein";
+      s.dataset.r = r; s.dataset.i = i;
+      if (m.gegeben[r][i] || fertig) {
+        s.classList.add(m.gegeben[r][i] ? "gegeben" : "richtig");
+        s.textContent = zahl(m.werte[r][i]);
+      } else if (m.var) {
+        if (r === 0) { s.classList.add("var"); s.textContent = "x"; }
+        else if (zeigeTerme) { s.classList.add("term"); s.textContent = termText(...term(r, i, m)); }
+        else { s.textContent = ""; }
+        s.setAttribute("aria-label", T.stein(r + 1, i + 1) + ": " + (r === 0 ? "x" : (zeigeTerme ? termText(...term(r, i, m)) : "?")));
+        s.setAttribute("role", "img");
+      } else {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.inputMode = LEVELS[levelNr].negativ ? "text" : "numeric";
+        inp.autocomplete = "off";
+        inp.setAttribute("aria-label", T.stein(r + 1, i + 1));
+        inp.placeholder = "?";
+        inp.maxLength = 6;
+        inp.value = m.eingabe[r + "," + i] || "";
+        inp.addEventListener("input", () => { m.eingabe[r + "," + i] = inp.value; s.classList.remove("falsch", "richtig", "markiert"); inp.removeAttribute("aria-invalid"); });
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); pruefen(); } });
+        s.appendChild(inp);
+      }
+      reihe.appendChild(s);
+    }
+    elMauer.appendChild(reihe);
+  }
+}
+function steinEl(r, i) { return elMauer.querySelector(`.stein[data-r="${r}"][data-i="${i}"]`); }
+function lies(text) {
+  if (text === undefined) return null;
+  const t = String(text).trim().replace(/[−–]/g, "-").replace(/\s/g, "");
+  if (t === "") return null;
+  if (!/^-?\d+$/.test(t)) return NaN;
+  return parseInt(t, 10);
+}
+
+function pruefen() {
+  if (fertig || mauer.var) return;
+  const m = mauer, n = m.n;
+  const wert = (r, i) => m.gegeben[r][i] ? m.werte[r][i] : lies(m.eingabe[r + "," + i]);
+  let leer = 0, ungueltig = 0;
+  const falsch = [];
+  for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) {
+    if (m.gegeben[r][i]) continue;
+    const v = wert(r, i), el = steinEl(r, i);
+    el.classList.remove("falsch", "richtig", "markiert");
+    const inp = el.querySelector("input");
+    inp.removeAttribute("aria-invalid");
+    if (v === null) { leer++; continue; }
+    if (Number.isNaN(v)) { ungueltig++; el.classList.add("falsch"); inp.setAttribute("aria-invalid", "true"); continue; }
+    if (v === m.werte[r][i]) el.classList.add("richtig");
+    else { falsch.push([r, i, v]); el.classList.add("falsch"); inp.setAttribute("aria-invalid", "true"); }
+  }
+  if (ungueltig) { sagen(T.keineZahl, "schlecht"); return; }
+  if (!falsch.length && !leer) {
+    fertig = true;
+    zeichnen();
+    if (bewegungErlaubt()) elMauer.classList.add("geschafft");
+    rundeGeschafft(T.alleRichtig);
+    return;
+  }
+  if (!falsch.length) { sagen(T.leer(leer)); return; }
+  fehler++;
+  // Hinweis zum ersten falschen Stein
+  const bekannt = (r, i) => m.gegeben[r][i] || wert(r, i) === m.werte[r][i];
+  let ziel = null, hinweis = "";
+  for (const [r, i, v] of falsch) {
+    const h = hinweisFuer(r, i, v, bekannt);
+    if (h) { ziel = [r, i]; hinweis = h; break; }
+  }
+  if (!ziel) {
+    const [r, i, v] = falsch[0];
+    ziel = [r, i];
+    hinweis = T.hAllgemein;
+    // Widerspruch mit den eigenen Eingaben aufzeigen
+    const drei = [[r, i, r - 1, i, r - 1, i + 1], [r + 1, i, r, i, r, i + 1], [r + 1, i - 1, r, i - 1, r, i]];
+    for (const [pr, pi, ar, ai, br, bi] of drei) {
+      if (pr < 1 || pr >= n || pi < 0 || pi > n - 1 - pr || ai < 0 || bi > n - 1 - ar) continue;
+      const p = wert(pr, pi), a = wert(ar, ai), b = wert(br, bi);
+      if ([p, a, b].every((x) => typeof x === "number" && !Number.isNaN(x)) && a + b !== p) { hinweis = T.hWiderspruch(zahl(a), zahl(b), zahl(p)) + " " + T.hAllgemein; break; }
+    }
+    void v;
+  }
+  const el = steinEl(ziel[0], ziel[1]);
+  el.classList.add("markiert");
+  sagen(T.falschAnzahl(falsch.length) + " " + hinweis, "schlecht");
+  el.querySelector("input").focus();
+}
+function hinweisFuer(r, i, v, bekannt) {
+  const m = mauer, n = m.n, w = m.werte, richtig = w[r][i];
+  let extra = "";
+  if (v === -richtig && richtig !== 0) extra = " " + T.hVorzeichen;
+  else if (Math.abs(v - richtig) === 10 || Math.abs(v - richtig) === 100) extra = " " + T.hUebertrag;
+  else if (Math.abs(v - richtig) === 1) extra = " " + T.hKnapp;
+  // a) von unten: beide Steine darunter bekannt
+  if (r > 0 && bekannt(r - 1, i) && bekannt(r - 1, i + 1)) {
+    const a = w[r - 1][i], b = w[r - 1][i + 1];
+    if (v === Math.abs(a - b) && a + b !== Math.abs(a - b)) return T.hSubtrahiert + " " + T.hSumme(zahl(a), zahl(b));
+    return T.hSumme(zahl(a), zahl(b)) + extra;
+  }
+  // b) von oben: Stein darüber und Nachbar bekannt
+  for (const [pr, pi, sr, si] of [[r + 1, i, r, i + 1], [r + 1, i - 1, r, i - 1]]) {
+    if (pr >= n || pi < 0 || pi > n - 1 - pr || si < 0 || si > n - 1 - sr) continue;
+    if (bekannt(pr, pi) && bekannt(sr, si)) {
+      const p = w[pr][pi], s = w[sr][si];
+      if (v === p + s) return T.hAddiert(zahl(p), zahl(s));
+      if (v === s - p && s !== p) return T.hVorzeichen + " " + T.hDifferenz(zahl(p), zahl(s));
+      return T.hDifferenz(zahl(p), zahl(s)) + extra;
+    }
+  }
+  return "";
+}
+
+function gleichungZeigen() {
+  const v = mauer.var;
+  elGleichung.hidden = false;
+  elGleichung.textContent = "";
+  const frage = document.createElement("p");
+  frage.style.margin = "0";
+  frage.textContent = T.gleichungFrage;
+  const opt = document.createElement("div");
+  opt.className = "optionen";
+  const gl = (k, c) => termText(k, c) + " = " + zahl(v.top);
+  const richtig = gl(v.koeff, v.konst);
+  const kandidaten = [[v.koeff, v.konst, "ok"], [v.pos.length, v.summeUnten, "koeff"], [v.pos.length, v.konst, "koeff"], [v.koeff, v.summeUnten, "konst"], [v.koeff + 1, v.konst, "wege"], [v.koeff, v.konst + mauer.werte[0].find((_, i) => !v.pos.includes(i)), "konst"]];
+  const gesehen = new Set(), liste = [];
+  for (const [k, c, art] of kandidaten) { const t = gl(k, c); if (!gesehen.has(t) && liste.length < 3) { gesehen.add(t); liste.push([t, art]); } }
+  liste.sort(() => Math.random() - 0.5);
+  for (const [t, art] of liste) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "knopf"; b.textContent = t;
+    b.addEventListener("click", () => {
+      if (b.classList.contains("falsch")) return;
+      if (art === "ok") { xEingabeZeigen(richtig); sagen(T.gRichtig, "gut"); }
+      else { fehler++; b.classList.add("falsch"); b.setAttribute("aria-disabled", "true"); sagen(art === "koeff" ? T.gFalschKoeff : art === "wege" ? T.gFalschWege : T.gFalschKonst, "schlecht"); }
+    });
+    opt.appendChild(b);
+  }
+  elGleichung.append(frage, opt);
+}
+function xEingabeZeigen(gleichung) {
+  const v = mauer.var;
+  elGleichung.textContent = "";
+  const p = document.createElement("p");
+  p.className = "schritte"; p.textContent = gleichung;
+  const box = document.createElement("div");
+  box.className = "xeingabe";
+  const lab = document.createElement("label");
+  lab.textContent = T.xFrage; lab.htmlFor = "x-eingabe";
+  const inp = document.createElement("input");
+  inp.id = "x-eingabe"; inp.type = "text"; inp.inputMode = "numeric"; inp.autocomplete = "off"; inp.maxLength = 5;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "knopf haupt"; b.textContent = T.pruefen;
+  const los = () => {
+    const x = lies(inp.value);
+    if (x === null || Number.isNaN(x)) { sagen(T.keineZahl, "schlecht"); inp.focus(); return; }
+    if (x === v.x) {
+      fertig = true;
+      p.textContent = `${gleichung}   | − ${v.konst}   ⇒   ${termText(v.koeff, 0)} = ${zahl(v.top - v.konst)}   | : ${v.koeff}   ⇒   x = ${v.x}`;
+      box.remove();
+      zeichnen();
+      if (bewegungErlaubt()) elMauer.classList.add("geschafft");
+      rundeGeschafft(T.xRichtig(v.x));
+      return;
+    }
+    fehler++;
+    let h;
+    if (v.koeff * x === v.top + v.konst) h = T.xFalschPlus;
+    else if (x === v.top - v.konst && v.koeff > 1) h = T.xFalschTeilen(v.koeff);
+    else h = T.xFalsch(x, `${v.koeff === 1 ? "" : v.koeff + " · "}${zahl(x)} + ${v.konst} = ${v.koeff * x + v.konst} ≠ ${v.top}`);
+    sagen(h, "schlecht");
+    inp.setAttribute("aria-invalid", "true");
+    inp.focus(); inp.select();
+  };
+  b.addEventListener("click", los);
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); los(); } });
+  inp.addEventListener("input", () => inp.removeAttribute("aria-invalid"));
+  box.append(lab, inp, b);
+  elGleichung.append(p, box);
+  inp.focus();
+}
+
+function rundeGeschafft(text) {
+  bPruefen.hidden = true;
+  if (runde < RUNDEN - 1) {
+    sagen(text, "gut");
+    bWeiter.textContent = T.naechsteRunde + " ▸";
+    bWeiter.hidden = false; bWeiter.focus();
+  } else {
+    const s = fehler === 0 ? 3 : fehler <= 2 ? 2 : 1;
+    sterne[levelNr] = Math.max(sterne[levelNr] || 0, s);
+    speichern();
+    levelsZeichnen();
+    sagen(text + " " + T.levelFertig(s) + " (" + T.sterneText(s) + ")", "gut");
+    if (levelNr < LEVELS.length - 1) { bWeiter.textContent = T.naechstesLevel + " ▸"; bWeiter.hidden = false; bWeiter.focus(); }
+  }
+}
+function bewegungErlaubt() { return !matchMedia("(prefers-reduced-motion: reduce)").matches; }
+
+function levelStarten(nr) {
+  levelNr = nr; runde = 0; fehler = 0;
+  levelsZeichnen();
+  rundeStarten();
+}
+function standZeigen() {
+  document.getElementById("level-name").textContent = `${T.level} ${levelNr + 1}: ${T.levels[levelNr]}`;
+  document.getElementById("runde").textContent = T.runde(runde + 1, RUNDEN);
+}
+function levelsZeichnen() {
+  const box = document.getElementById("levels");
+  box.textContent = "";
+  LEVELS.forEach((l, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "knopf" + (i === levelNr ? " aktiv" : "");
+    const s = sterne[i] || 0;
+    b.innerHTML = `<span></span><span class="sterne" aria-hidden="true">${"★".repeat(s)}${"☆".repeat(3 - s)}</span>`;
+    b.firstChild.textContent = `${i + 1}. ${T.levels[i]}`;
+    b.setAttribute("aria-label", `${T.level} ${i + 1}: ${T.levels[i]}, ${T.sterneText(s)}`);
+    if (i === levelNr) b.setAttribute("aria-current", "true");
+    b.addEventListener("click", () => levelStarten(i));
+    box.appendChild(b);
+  });
+}
+
+bPruefen.addEventListener("click", pruefen);
+document.getElementById("b-neu").addEventListener("click", () => rundeStarten("fokus"));
+bTerme.addEventListener("click", () => {
+  bTerme.setAttribute("aria-pressed", bTerme.getAttribute("aria-pressed") === "true" ? "false" : "true");
+  zeichnen();
+});
+bWeiter.addEventListener("click", () => {
+  if (runde < RUNDEN - 1 && !(fertig && runde === RUNDEN - 1)) { runde++; rundeStarten("fokus"); }
+  else levelStarten(Math.min(LEVELS.length - 1, levelNr + 1));
+});
+
+// Start (mit ?level=n bzw. ?demo=1 für die Vorschau)
+const demo = params.get("demo") === "1";
+levelStarten(Math.max(0, Math.min(LEVELS.length - 1, (parseInt(params.get("level"), 10) || (demo ? 4 : 1)) - 1)));
+if (demo) {
+  // Halb ausgefüllte Mauer mit einem Fehler und Hinweis
+  const m = mauer, frei = [];
+  for (let r = 0; r < m.n; r++) for (let i = 0; i < m.n - r; i++) if (!m.gegeben[r][i]) frei.push([r, i]);
+  frei.slice(0, 3).forEach(([r, i], k) => { m.eingabe[r + "," + i] = String(k === 2 ? m.werte[r][i] + 10 : m.werte[r][i]); });
+  zeichnen();
+  pruefen();
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+</script>
+</body>
+</html>
